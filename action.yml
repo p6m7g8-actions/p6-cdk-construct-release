@@ -121,6 +121,7 @@ runs:
         # changelog outside the workspace, and expose the computed tag as a step
         # output, so creating the release never depends on dist/ surviving nor
         # on re-deriving the version from a git tag.
+        : "${RUNNER_TEMP:?RUNNER_TEMP must be set by the runner}"
         cp dist/changelog.md "${RUNNER_TEMP}/p6-changelog.md"
         echo "tag=${new_tag}" >>"${GITHUB_OUTPUT}"
 
@@ -201,6 +202,7 @@ runs:
         if gh release view "$tag_name" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
           echo "Release with tag $tag_name already exists. Skipping release creation."
         else
+          : "${RUNNER_TEMP:?RUNNER_TEMP must be set by the runner}"
           gh release create "$tag_name" -R "$GITHUB_REPOSITORY" -F "${RUNNER_TEMP}/p6-changelog.md" -t "$tag_name" --target "$RELEASE_TARGET"
           echo "Release with tag $tag_name created successfully."
         fi
