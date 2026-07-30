@@ -116,28 +116,21 @@ runs:
         echo "ChangeLog:"
         cat dist/changelog.md
 
+        # The Github Release step now runs after the build, pacmak and publish
+        # steps, every one of which rewrites dist/. Keep a durable copy of the
+        # changelog outside the workspace, and expose the computed tag as a step
+        # output, so creating the release never depends on dist/ surviving nor
+        # on re-deriving the version from a git tag.
+        : "${RUNNER_TEMP:?RUNNER_TEMP must be set by the runner}"
+        cp dist/changelog.md "${RUNNER_TEMP}/p6-changelog.md"
+        echo "tag=${new_tag}" >>"${GITHUB_OUTPUT}"
+
         if grep -E "^- (chore|fix|feat|major)\!*" dist/changelog.md; then
           echo "bump=true" >> $GITHUB_OUTPUT
         else
           echo "bump=false" >> $GITHUB_OUTPUT
         fi
         set +x
-    - name: Github Release
-      if: ${{ steps.bump.outputs.bump == 'true' && !contains(github.event.head_commit.message, 'chore(release):') }}
-      shell: bash
-      env:
-        GITHUB_TOKEN: ${{ inputs.p6_a_gh_token }}
-        GITHUB_REPOSITORY: ${{ github.repository }}
-        GITHUB_REF: ${{ github.ref }}
-      run: |
-        set -x
-        tag_name=$(cat dist/releasetag.txt)
-        if gh release view "$tag_name" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-          echo "Release with tag $tag_name already exists. Skipping release creation."
-        else
-          gh release create "$tag_name" -R "$GITHUB_REPOSITORY" -F dist/changelog.md -t "$tag_name" --target "$GITHUB_REF"
-          echo "Release with tag $tag_name created successfully."
-        fi
     - name: Assume role using OIDC
       if: ${{ steps.bump.outputs.bump == 'true' && !contains(github.event.head_commit.message, 'chore(release):') }}
       uses: p6m7g8-actions/aws-credentials@main
@@ -191,3 +184,25 @@ runs:
         git config --global user.email "$GIT_USER_EMAIL"
         git remote set-url origin "https://$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git"
         yarn run publish:golang
+    # Runs last, and only once every registry above has succeeded. Creating the
+    # tag earlier made a failed publish permanent: the next run saw the new tag
+    # as latest_tag, computed an empty changelog, and so set bump=false, which
+    # skips all four publish steps forever.
+    - name: Github Release
+      if: ${{ steps.bump.outputs.bump == 'true' && !contains(github.event.head_commit.message, 'chore(release):') }}
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.p6_a_gh_token }}
+        GITHUB_REPOSITORY: ${{ github.repository }}
+        RELEASE_TAG: ${{ steps.bump.outputs.tag }}
+        RELEASE_TARGET: ${{ github.sha }}
+      run: |
+        set -x
+        tag_name="$RELEASE_TAG"
+        if gh release view "$tag_name" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+          echo "Release with tag $tag_name already exists. Skipping release creation."
+        else
+          : "${RUNNER_TEMP:?RUNNER_TEMP must be set by the runner}"
+          gh release create "$tag_name" -R "$GITHUB_REPOSITORY" -F "${RUNNER_TEMP}/p6-changelog.md" -t "$tag_name" --target "$RELEASE_TARGET"
+          echo "Release with tag $tag_name created successfully."
+        fi
