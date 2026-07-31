@@ -7,7 +7,7 @@
 
 ```yaml
       - name: CDK Construct Build & Release
-        uses: p6m7g8-actions/cdk-construct-release@main
+        uses: p6m7g8-actions/p6-cdk-construct-release@main
         with:
           aws_region: ${{ secrets.CDK_DEPLOY_REGION }}
           aws_role: ${{ secrets.AWS_ROLE }}
