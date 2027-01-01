@@ -1,6 +1,6 @@
-# p6m7g8-actions/cdk-construct-release
+# p6m7g8-actions/p6-cdk-construct-release
 
-- [p6m7g8-actions/cdk-construct-release](#p6m7g8-actionscdk-construct-release)
+- [p6m7g8-actions/p6-cdk-construct-release](#p6m7g8-actionsp6-cdk-construct-release)
   - [Usage](#usage)
 
 ## Usage
